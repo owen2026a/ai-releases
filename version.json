@@ -1,6 +1,6 @@
 {
-  "version": "1.4.278",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.278/ai",
-  "checksum": "sha256:bf1aed213b72be660d1b5fa1c8b43c9f74b94c64cf88015e7eee1c63cb01bbdc",
-  "changelog": "修复代码工作台 Git 过滤器执行与 Python 检查模块劫持、SQL 导入误改业务数据、集群软链接根目录同步及 Remi PHP 扩展安装状态五项回归，补充回归测试。"
+  "version": "1.4.279",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.279/ai",
+  "checksum": "sha256:e428e465f1117628972354f26b2de3936d934225d67a869d10fcc14f278b6da8",
+  "changelog": "修复 SQL 排序规则与转义模式、Git 普通配置与忽略规则及子模块状态五项回归；修复权限导入和克隆的并发锁冲突，补充回归与真实数据库验证。"
 }
