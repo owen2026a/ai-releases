@@ -1,6 +1,6 @@
 {
-  "version": "1.4.277",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.277/ai",
-  "checksum": "sha256:eade3a45c750ce07b76c944f9c6256a6f2a7714df702b0ee3241281cd9f95bb8",
-  "changelog": "全面修复宝塔/1Panel同机迁移及CentOS 7历史版本兼容性问题：修复先迁移再切流站点回滚、Debian/Ubuntu PHP-FPM权限与Debian 13/docker-proxy占口安装OpenResty、实体化丢失子目录与反代、Redis蓝绿切换兼容3.2~8.x、健康检查/共享MySQL/退役清理闭环；新增1Panel扩展与php.ini自动对齐、Redis容器迁移、加密数据库账号哈希无损同步与别名证书目录支持；修复CentOS 7源/EPEL7/MariaDB 10.11归档源、MariaDB 11.4沙盒注释降级、老版SQLite空列与Remi EL7老PHP双轨纳管"
+  "version": "1.4.278",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.278/ai",
+  "checksum": "sha256:bf1aed213b72be660d1b5fa1c8b43c9f74b94c64cf88015e7eee1c63cb01bbdc",
+  "changelog": "修复代码工作台 Git 过滤器执行与 Python 检查模块劫持、SQL 导入误改业务数据、集群软链接根目录同步及 Remi PHP 扩展安装状态五项回归，补充回归测试。"
 }
