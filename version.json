@@ -1,6 +1,6 @@
 {
-  "version": "1.4.275",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.275/ai",
-  "checksum": "sha256:54a345be97e92d6873ebafee5a3096715cb8da0fbda4246ac2343653764aa489",
-  "changelog": "AI代码工作台全面安全加固与体验重构：Checkpoint完整快照落盘与sha256乐观锁冲突检测、整轮原子回退与删除真实还原；auto模式argv级精确白名单、待批准命令pending_id一次性绑定与二次密码确认；修复root操作www仓库Git dubious ownership与中文乱码、进程组超时强杀及子账号目录越权；DFIR入侵扫描补齐vendor/GBK/大文件/.user.ini/跨行中转检测并按严重度优先保留告警；前端重构1024px响应式单行顶栏与抽屉布局、根治聊天气泡代码块溢出、统一apiFetch拦截登录过期并实现流式节流渲染"
+  "version": "1.4.276",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.276/ai",
+  "checksum": "sha256:840f14ae4247f2fc719736d1c96d6431df3c49143028eb3fd7d563e339fe52fe",
+  "changelog": "服务器搬迁双机全链路实测缺陷清零与安全加固：修复Redis因setproctitle导致探测与落地100%失败（升级三级权威核验与并发BGSAVE容错）、BasicAuth未生成.htpasswd致403/500、补齐14项现代网站配置与vhost-custom片段及原子回滚、修复BackupJob跨机站点ID错位自动重映射、修复首轮非终切刷新丢失任务与终切入口；重写远程MySQL安全流式导入与MariaDB/MySQL8跨引擎兼容；修复跨时区增量tar、新增PG/跨站域名冲突检测、源机地址覆写、±5m时钟偏移告警、HTTPS SNI自动验收与缺失fail2ban优雅跳过"
 }
