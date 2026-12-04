@@ -1,6 +1,6 @@
 {
-  "version": "1.4.276",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.276/ai",
-  "checksum": "sha256:840f14ae4247f2fc719736d1c96d6431df3c49143028eb3fd7d563e339fe52fe",
-  "changelog": "服务器搬迁双机全链路实测缺陷清零与安全加固：修复Redis因setproctitle导致探测与落地100%失败（升级三级权威核验与并发BGSAVE容错）、BasicAuth未生成.htpasswd致403/500、补齐14项现代网站配置与vhost-custom片段及原子回滚、修复BackupJob跨机站点ID错位自动重映射、修复首轮非终切刷新丢失任务与终切入口；重写远程MySQL安全流式导入与MariaDB/MySQL8跨引擎兼容；修复跨时区增量tar、新增PG/跨站域名冲突检测、源机地址覆写、±5m时钟偏移告警、HTTPS SNI自动验收与缺失fail2ban优雅跳过"
+  "version": "1.4.277",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.277/ai",
+  "checksum": "sha256:eade3a45c750ce07b76c944f9c6256a6f2a7714df702b0ee3241281cd9f95bb8",
+  "changelog": "全面修复宝塔/1Panel同机迁移及CentOS 7历史版本兼容性问题：修复先迁移再切流站点回滚、Debian/Ubuntu PHP-FPM权限与Debian 13/docker-proxy占口安装OpenResty、实体化丢失子目录与反代、Redis蓝绿切换兼容3.2~8.x、健康检查/共享MySQL/退役清理闭环；新增1Panel扩展与php.ini自动对齐、Redis容器迁移、加密数据库账号哈希无损同步与别名证书目录支持；修复CentOS 7源/EPEL7/MariaDB 10.11归档源、MariaDB 11.4沙盒注释降级、老版SQLite空列与Remi EL7老PHP双轨纳管"
 }
