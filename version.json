@@ -1,6 +1,6 @@
 {
-  "version": "1.4.274",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.274/ai",
-  "checksum": "sha256:e523a50ac3d2ee5c3b36b6bad0b86bcdf524e698d31ccc434f055fea5602b209",
-  "changelog": "集群文件同步模式（模式A）新增inotify实时防抖自动单向同步引擎、目录指纹比对及新节点/离线/维护恢复自动补齐；修复标准Nginx开启源站锁死触发map_hash_bucket_size=64回滚、并发同步撞锁、心跳串行阻塞、切模式A残留403锁及前端节点地址显示undefined等缺陷，全面优化网站集群弹窗与站点同步状态体验"
+  "version": "1.4.275",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.275/ai",
+  "checksum": "sha256:54a345be97e92d6873ebafee5a3096715cb8da0fbda4246ac2343653764aa489",
+  "changelog": "AI代码工作台全面安全加固与体验重构：Checkpoint完整快照落盘与sha256乐观锁冲突检测、整轮原子回退与删除真实还原；auto模式argv级精确白名单、待批准命令pending_id一次性绑定与二次密码确认；修复root操作www仓库Git dubious ownership与中文乱码、进程组超时强杀及子账号目录越权；DFIR入侵扫描补齐vendor/GBK/大文件/.user.ini/跨行中转检测并按严重度优先保留告警；前端重构1024px响应式单行顶栏与抽屉布局、根治聊天气泡代码块溢出、统一apiFetch拦截登录过期并实现流式节流渲染"
 }
