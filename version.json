@@ -1,6 +1,6 @@
 {
-  "version": "1.4.282",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.282/ai",
-  "checksum": "sha256:b83155d4e6706bb4a8ac227f121968c8b9ec596946bbecf5f888bd7bff6f8b99",
-  "changelog": "修复老版本面板在线升级时历史数据库与 session.key 迁移顺序冲突导致的启动失败；优化安全入口隐身 404 下 OpenClaw 外链页与集群配对/搬迁握手的中文错误提示；将日志脱敏占位符改为 /[redacted-path] 避免误报，并加固历史库迁移备份清理与目录 fsync 容错。"
+  "version": "1.4.283",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.283/ai",
+  "checksum": "sha256:e7b9c5c8889e8aa76df4da69a393963498d3c8640e01125b270b308499299961",
+  "changelog": "修复安装启动失败不回滚、回滚误报成功、旧版入口命令卡住及 /tmp noexec 兼容问题；新增 281 遗留 session.key 冲突的停服核验、独立备份与显式恢复流程；加强发布包校验和实际版本健康检查。"
 }
