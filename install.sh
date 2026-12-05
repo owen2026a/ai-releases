@@ -315,7 +315,7 @@ if [ -f "$LEGACY_DB_FILE" ] && [ ! -e "$DB_FILE" ]; then
         rm -f "$TMP_FILE"
         exit 1
     fi
-    echo -e "${GREEN}历史数据库已迁移；原库保留，独立快照备份位于 ${DATA_DIR}/legacy-admin-*.db.backup${NC}"
+    echo -e "${GREEN}历史数据库已迁移；独立快照备份位于 ${DATA_DIR}/legacy-admin-*.db.backup（确认面板运行正常后，可按需归档清理旧根目录 ${LEGACY_DB_FILE}）${NC}"
 fi
 
 # 安装新版本
