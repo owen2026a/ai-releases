@@ -1,6 +1,6 @@
 {
-  "version": "1.4.279",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.279/ai",
-  "checksum": "sha256:e428e465f1117628972354f26b2de3936d934225d67a869d10fcc14f278b6da8",
-  "changelog": "修复 SQL 排序规则与转义模式、Git 普通配置与忽略规则及子模块状态五项回归；修复权限导入和克隆的并发锁冲突，补充回归与真实数据库验证。"
+  "version": "1.4.280",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.280/ai",
+  "checksum": "sha256:0082fb61cd57d3cb9c8dbb4eee2c615cc5c8af5cbd0f688a29dfa7dd69d50945",
+  "changelog": "新增面板安全入口（全新安装自动生成随机访问路径，未带入口返回无指纹伪装 404，后台可随时修改并免重启生效；存量老面板升级默认关闭并提供登录后弹窗与首页引导一键开启；配套 /www/ai/ai entrance SSH 应急命令行与集群 SSO 兼容）。"
 }
