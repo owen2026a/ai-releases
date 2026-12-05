@@ -1,6 +1,6 @@
 {
-  "version": "1.4.280",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.280/ai",
-  "checksum": "sha256:0082fb61cd57d3cb9c8dbb4eee2c615cc5c8af5cbd0f688a29dfa7dd69d50945",
-  "changelog": "新增面板安全入口（全新安装自动生成随机访问路径，未带入口返回无指纹伪装 404，后台可随时修改并免重启生效；存量老面板升级默认关闭并提供登录后弹窗与首页引导一键开启；配套 /www/ai/ai entrance SSH 应急命令行与集群 SSO 兼容）。"
+  "version": "1.4.281",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.281/ai",
+  "checksum": "sha256:1c61de70307a8b85d2b3c946a5852820753e9106fb127ccf057974edd1edcfde",
+  "changelog": "修复历史数据库升级迁移（包含 WAL 一致快照、独立备份与密钥保护）；加强安全入口故障保护、日志脱敏、机器接口匿名响应与 Cookie 服务端有效期；减少重复配置查询，修复页面冒烟对 4xx、网络错误和异常跳转的误报，并补充回归测试。"
 }
