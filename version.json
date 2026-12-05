@@ -1,6 +1,6 @@
 {
-  "version": "1.4.281",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.281/ai",
-  "checksum": "sha256:1c61de70307a8b85d2b3c946a5852820753e9106fb127ccf057974edd1edcfde",
-  "changelog": "修复历史数据库升级迁移（包含 WAL 一致快照、独立备份与密钥保护）；加强安全入口故障保护、日志脱敏、机器接口匿名响应与 Cookie 服务端有效期；减少重复配置查询，修复页面冒烟对 4xx、网络错误和异常跳转的误报，并补充回归测试。"
+  "version": "1.4.282",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.282/ai",
+  "checksum": "sha256:b83155d4e6706bb4a8ac227f121968c8b9ec596946bbecf5f888bd7bff6f8b99",
+  "changelog": "修复老版本面板在线升级时历史数据库与 session.key 迁移顺序冲突导致的启动失败；优化安全入口隐身 404 下 OpenClaw 外链页与集群配对/搬迁握手的中文错误提示；将日志脱敏占位符改为 /[redacted-path] 避免误报，并加固历史库迁移备份清理与目录 fsync 容错。"
 }
