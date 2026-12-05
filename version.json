@@ -1,6 +1,6 @@
 {
-  "version": "1.4.283",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.283/ai",
-  "checksum": "sha256:e7b9c5c8889e8aa76df4da69a393963498d3c8640e01125b270b308499299961",
-  "changelog": "修复安装启动失败不回滚、回滚误报成功、旧版入口命令卡住及 /tmp noexec 兼容问题；新增 281 遗留 session.key 冲突的停服核验、独立备份与显式恢复流程；加强发布包校验和实际版本健康检查。"
+  "version": "1.4.284",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.284/ai",
+  "checksum": "sha256:c3ff062dfc8183ebcc9133201b91c20e78026781bad44ada5a1babe673c176ab",
+  "changelog": "修复升级状态误报：已有任务继续跟踪，重启后自动重连并核验目标版本再刷新，避免重复提交；明确显示失败原因与回滚结果，并修复回滚后重试误读旧任务记录。"
 }
