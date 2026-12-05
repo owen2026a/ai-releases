@@ -265,7 +265,9 @@ fi
 
 # 停止现有服务 + 按端口杀残留进程兜底（v1.4.08 经验：cmdline 不匹配会失败）
 CURRENT_PORT_DETECT=$(grep -oP 'Environment=PORT=\K[0-9]+' /etc/systemd/system/ai.service 2>/dev/null || echo "38899")
+SERVICE_WAS_ACTIVE=false
 if systemctl is-active --quiet "$SERVICE_NAME" 2>/dev/null; then
+    SERVICE_WAS_ACTIVE=true
     echo -e "${YELLOW}停止现有服务...${NC}"
     systemctl stop "$SERVICE_NAME"
 fi
@@ -298,6 +300,22 @@ if command -v ss >/dev/null 2>&1; then
         fi
         sleep 1
     fi
+fi
+
+# 历史数据库必须在新进程创建空库前迁移；使用新二进制内置 SQLite，无需 sqlite3 命令。
+# 先核验能力，旧二进制收到未知子命令可能直接启动服务，绝不能盲目调用。
+if [ -f "$LEGACY_DB_FILE" ] && [ ! -e "$DB_FILE" ]; then
+    chmod 700 "$TMP_FILE"
+    MIGRATION_CAPABILITY=$("$TMP_FILE" --version --legacy-db-migration-capability 2>/dev/null || true)
+    if [[ "$MIGRATION_CAPABILITY" != *" panel-legacy-db-v1" ]] || ! "$TMP_FILE" migrate-legacy-db; then
+        echo -e "${RED}错误: 历史数据库迁移未完成，已停止升级并保留原程序和数据库${NC}"
+        if [ "$SERVICE_WAS_ACTIVE" = true ]; then
+            systemctl start "$SERVICE_NAME" || true
+        fi
+        rm -f "$TMP_FILE"
+        exit 1
+    fi
+    echo -e "${GREEN}历史数据库已迁移；原库保留，独立快照备份位于 ${DATA_DIR}/legacy-admin-*.db.backup${NC}"
 fi
 
 # 安装新版本
