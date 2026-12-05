@@ -18,11 +18,12 @@ BACKUP_DIR="/www/ai/backup"
 BINARY_PATH="/www/ai/ai"
 SERVICE_NAME="ai"
 VERSION_URL="https://raw.githubusercontent.com/owen2026a/ai-releases/main/version.json"
-DB_FILE="$APP_DIR/admin.db"
+DB_FILE="$DATA_DIR/admin.db"
+LEGACY_DB_FILE="$APP_DIR/admin.db"
 
-# 检测是否为升级（已存在数据库文件）
+# 检测是否为升级（兼容 /www/ai/data/admin.db 与历史路径 /www/ai/admin.db）
 IS_UPGRADE=false
-if [ -f "$DB_FILE" ]; then
+if [ -f "$DB_FILE" ] || [ -f "$LEGACY_DB_FILE" ]; then
     IS_UPGRADE=true
 fi
 
@@ -180,8 +181,15 @@ if [ "$IS_UPGRADE" = false ]; then
         fi
     fi
 
-    # 生成随机密码
+    # 生成随机密码与 12 位随机安全入口（仅全新安装默认启用；存量升级保持原状可在后台按需开启）
     ADMIN_PASS=$(gen_random_password)
+    SECURITY_ENTRANCE=""
+    if [ -r /dev/urandom ]; then
+        SECURITY_ENTRANCE=$(LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom | head -c 12 || true)
+    fi
+    if [ "${#SECURITY_ENTRANCE}" -lt 12 ]; then
+        SECURITY_ENTRANCE=$(printf '%s%s' "$(date +%s)" "$$" | sha256sum | cut -c1-12)
+    fi
     echo ""
 fi
 
@@ -336,6 +344,7 @@ ProtectHome=false
 # 环境变量
 Environment=PORT=${CURRENT_PORT}
 Environment=INIT_ADMIN_PASS=${ADMIN_PASS}
+Environment=INIT_SECURITY_ENTRANCE=${SECURITY_ENTRANCE}
 
 [Install]
 WantedBy=multi-user.target
@@ -447,6 +456,15 @@ fi
 
 # 检查服务状态
 if systemctl is-active --quiet "$SERVICE_NAME"; then
+    ACTIVE_ENTRANCE=$("$BINARY_PATH" entrance path 2>/dev/null || true)
+    if [ -z "$ACTIVE_ENTRANCE" ] && [ "$IS_UPGRADE" = false ]; then
+        ACTIVE_ENTRANCE="${SECURITY_ENTRANCE:-}"
+    fi
+    FULL_ACCESS_URL="$ACCESS_URL"
+    if [ -n "$ACTIVE_ENTRANCE" ]; then
+        FULL_ACCESS_URL="${ACCESS_URL}/${ACTIVE_ENTRANCE}"
+    fi
+
     if [ "$IS_UPGRADE" = true ]; then
         echo ""
         echo -e "${GREEN}╔══════════════════════════════════════════════════════════╗${NC}"
@@ -456,13 +474,18 @@ if systemctl is-active --quiet "$SERVICE_NAME"; then
         echo -e "  版本     : ${GREEN}${LATEST_VERSION}${NC}"
         echo -e "  管理端口 : ${GREEN}${CURRENT_PORT}${NC}"
         if [ "$IP_KIND" = "public" ]; then
-            echo -e "  登录地址 : ${GREEN}${ACCESS_URL}${NC}  ${YELLOW}(公网 IP)${NC}"
+            echo -e "  登录地址 : ${GREEN}${FULL_ACCESS_URL}${NC}  ${YELLOW}(公网 IP)${NC}"
         elif [ "$IP_KIND" = "lan" ]; then
-            echo -e "  登录地址 : ${GREEN}${ACCESS_URL}${NC}  ${YELLOW}(内网 IP)${NC}"
+            echo -e "  登录地址 : ${GREEN}${FULL_ACCESS_URL}${NC}  ${YELLOW}(内网 IP)${NC}"
             echo -e "             ${YELLOW}未检测到公网 IP；如服务器有公网 IP 请改用公网地址访问${NC}"
         else
-            echo -e "  登录地址 : ${GREEN}${ACCESS_URL}${NC}"
+            echo -e "  登录地址 : ${GREEN}${FULL_ACCESS_URL}${NC}"
             echo -e "             ${YELLOW}未能自动检测 IP，请替换为实际地址${NC}"
+        fi
+        if [ -n "$ACTIVE_ENTRANCE" ]; then
+            echo -e "  安全入口 : ${GREEN}/${ACTIVE_ENTRANCE}${NC}"
+        else
+            echo -e "  安全入口 : ${YELLOW}未启用（建议登录后在「面板SSL证书」页面开启）${NC}"
         fi
         echo ""
         echo -e "  ${GREEN}数据库和配置已保留，使用原有账号密码登录即可${NC}"
@@ -479,33 +502,38 @@ if systemctl is-active --quiet "$SERVICE_NAME"; then
         echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━ 登录信息 ━━━━━━━━━━━━━━━━━━━━━━${NC}"
         echo ""
         if [ "$IP_KIND" = "public" ]; then
-            echo -e "  登录地址 : ${CYAN}${ACCESS_URL}${NC}  ${YELLOW}(公网 IP)${NC}"
+            echo -e "  登录地址 : ${CYAN}${FULL_ACCESS_URL}${NC}  ${YELLOW}(公网 IP)${NC}"
         elif [ "$IP_KIND" = "lan" ]; then
-            echo -e "  登录地址 : ${CYAN}${ACCESS_URL}${NC}  ${YELLOW}(内网 IP)${NC}"
+            echo -e "  登录地址 : ${CYAN}${FULL_ACCESS_URL}${NC}  ${YELLOW}(内网 IP)${NC}"
             echo -e "             ${YELLOW}未检测到公网 IP；如服务器有公网/弹性 IP 请改用公网地址${NC}"
         else
-            echo -e "  登录地址 : ${CYAN}${ACCESS_URL}${NC}"
+            echo -e "  登录地址 : ${CYAN}${FULL_ACCESS_URL}${NC}"
             echo -e "             ${YELLOW}（未能自动检测 IP，请替换为实际地址）${NC}"
+        fi
+        if [ -n "$ACTIVE_ENTRANCE" ]; then
+            echo -e "  安全入口 : ${CYAN}/${ACTIVE_ENTRANCE}${NC}  ${YELLOW}(未携带安全入口访问将返回 404)${NC}"
         fi
         echo -e "  用户名   : ${CYAN}admin${NC}"
         echo -e "  密码     : ${CYAN}${ADMIN_PASS}${NC}"
         echo ""
         echo -e "${YELLOW}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
         echo ""
-        echo -e "  ${RED}⚠  请务必复制保存以上密码，关闭终端后不再显示${NC}"
+        echo -e "  ${RED}⚠  请务必复制保存以上登录地址与密码，关闭终端后不再显示${NC}"
         echo ""
-        echo -e "  ${CYAN}已自动启用 HTTPS（自签证书）${NC}"
+        echo -e "  ${CYAN}已自动启用 HTTPS（自签证书）与随机安全入口${NC}"
         echo -e "  浏览器首次访问会显示「不安全」，点击 ${GREEN}「高级」→「继续访问」${NC} 即可进入登录页"
-        echo -e "  登录后可在 ${GREEN}「面板 SSL」${NC} 页面针对此 IP 申请免费正式证书替换自签证书"
+        echo -e "  登录后可在 ${GREEN}「面板SSL证书」${NC} 页面申请正式证书、修改端口或随时修改安全入口"
         echo ""
     fi
     echo "常用命令："
-    echo "  systemctl status ai    # 查看状态"
-    echo "  systemctl restart ai   # 重启服务"
-    echo "  systemctl stop ai      # 停止服务"
-    echo "  journalctl -u ai -f    # 查看日志"
-    echo "  /www/ai/ai port        # 查看管理端口"
-    echo "  /www/ai/ai reset       # 重置管理员密码"
+    echo "  systemctl status ai       # 查看状态"
+    echo "  systemctl restart ai      # 重启服务"
+    echo "  systemctl stop ai         # 停止服务"
+    echo "  journalctl -u ai -f       # 查看日志"
+    echo "  /www/ai/ai port           # 查看管理端口"
+    echo "  /www/ai/ai reset          # 重置管理员密码"
+    echo "  /www/ai/ai entrance       # 查看面板安全入口"
+    echo "  /www/ai/ai entrance off   # 忘记入口时应急关闭安全入口"
     echo ""
 else
     echo -e "${RED}错误: 服务启动失败${NC}"
