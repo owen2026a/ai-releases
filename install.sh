@@ -21,6 +21,91 @@ VERSION_URL="https://raw.githubusercontent.com/owen2026a/ai-releases/main/versio
 DB_FILE="$DATA_DIR/admin.db"
 LEGACY_DB_FILE="$APP_DIR/admin.db"
 
+RECOVER_LEGACY_SESSION=false
+for arg in "$@"; do
+    case "$arg" in
+        --recover-legacy-session-key) RECOVER_LEGACY_SESSION=true ;;
+        *) echo "未知参数: $arg"; exit 1 ;;
+    esac
+done
+
+# 安装事务辅助函数（所有失败均返回非零，回滚成功也不代表升级成功）。
+panel_version() {
+    timeout -k 1 5 "$1" --version 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1
+}
+
+wait_panel_health() {
+    local expected_version=$1 expected_hash=$2 body version scheme deadline
+    [ "$(sha256sum "$BINARY_PATH" | awk '{print $1}')" = "$expected_hash" ] || return 1
+    deadline=$((SECONDS + 30))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        if systemctl is-active --quiet "$SERVICE_NAME"; then
+            for scheme in https http; do
+                body=$(curl --noproxy '*' -fksS --connect-timeout 1 --max-time 2 \
+                    "${scheme}://127.0.0.1:${CURRENT_PORT}/healthz" 2>/dev/null) || continue
+                version=$(printf '%s' "$body" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([0-9.]*\)".*/\1/p')
+                if printf '%s' "$body" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"' && \
+                    [ -n "$version" ] && { [ "$expected_version" = unknown ] || [ "$version" = "$expected_version" ]; }; then
+                    RUNNING_VERSION=$version
+                    return 0
+                fi
+            done
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+rollback_install() {
+    echo -e "${RED}升级失败，正在恢复旧程序: $LAST_BACKUP${NC}"
+    # 停服失败时不可覆盖仍在运行的程序。保留备份供后续恢复。
+    if ! systemctl stop "$SERVICE_NAME"; then
+        echo "回滚受阻：无法停止服务，备份保留在 $LAST_BACKUP"
+        return 1
+    fi
+    if ! cp "$LAST_BACKUP" "$STAGE_DIR/rollback" || ! chmod 755 "$STAGE_DIR/rollback" || \
+        ! mv -f "$STAGE_DIR/rollback" "$BINARY_PATH"; then
+        echo "回滚受阻：无法恢复旧程序，备份保留在 $LAST_BACKUP"
+        return 1
+    fi
+    systemctl reset-failed "$SERVICE_NAME" 2>/dev/null || true
+    if systemctl start "$SERVICE_NAME" && wait_panel_health "$OLD_VERSION" "$OLD_HASH"; then
+        echo -e "${GREEN}回滚成功，实际运行版本: ${RUNNING_VERSION}；本次升级失败${NC}"
+    else
+        echo -e "${RED}旧程序已恢复，但健康检查未通过；本次升级失败${NC}"
+        return 1
+    fi
+}
+
+finish_install() {
+    local code=$?
+    trap - EXIT
+    if [ "${INSTALL_PENDING:-false}" = true ]; then
+        if [ "$IS_UPGRADE" = true ] && [ -n "${LAST_BACKUP:-}" ] && [ -f "$LAST_BACKUP" ]; then
+            rollback_install || true
+        else
+            echo -e "${RED}安装失败，请检查 journalctl -u ai -n 50${NC}"
+        fi
+        code=1
+    elif [ "$code" -ne 0 ] && [ "${SERVICE_STOPPED:-false}" = true ] && [ "$SERVICE_WAS_ACTIVE" = true ]; then
+        systemctl start "$SERVICE_NAME" || true
+    fi
+    [ -z "${STAGE_DIR:-}" ] || rm -rf -- "$STAGE_DIR"
+    exit "$code"
+}
+
+read_entrance() {
+    local capability version
+    capability=$(timeout -k 1 5 "$BINARY_PATH" --version --security-entrance-capability 2>/dev/null || true)
+    version=$(panel_version "$BINARY_PATH" || true)
+    # 280–282 已支持入口命令，但没有能力标记；更早版本会把未知命令当作启动服务。
+    if [[ "$capability" = *" panel-security-entrance-v1" ]] || \
+        [[ "$version" =~ ^1\.4\.(280|281|282)$ ]]; then
+        timeout -k 1 5 "$BINARY_PATH" entrance path 2>/dev/null || true
+    fi
+}
+# 安装事务辅助函数结束
+
 # 检测是否为升级（兼容 /www/ai/data/admin.db 与历史路径 /www/ai/admin.db）
 IS_UPGRADE=false
 if [ -f "$DB_FILE" ] || [ -f "$LEGACY_DB_FILE" ]; then
@@ -90,7 +175,14 @@ fi
 
 # 安装基础依赖
 echo -e "${YELLOW}检查基础依赖...${NC}"
-if [ "$PKG_MGR" = "apt-get" ]; then
+NEED_PACKAGES=false
+for tool in curl wget tar gzip; do
+    command -v "$tool" >/dev/null 2>&1 || NEED_PACKAGES=true
+done
+# 升级时已有依赖不重复调用包管理器，避免与旧面板重启循环中的安装任务争锁。
+if [ "$NEED_PACKAGES" = false ]; then
+    echo "基础依赖已就绪"
+elif [ "$PKG_MGR" = "apt-get" ]; then
     apt-get update -qq 2>/dev/null
     apt-get install -y -qq curl wget tar gzip 2>/dev/null
 else
@@ -199,6 +291,16 @@ mkdir -p "$APP_DIR" "$DATA_DIR" "$BACKUP_DIR"
 chmod 700 "$APP_DIR" "$DATA_DIR" "$BACKUP_DIR"
 chown root:root "$APP_DIR" "$DATA_DIR" "$BACKUP_DIR"
 
+# 与目标程序位于同一文件系统，避免 /tmp 的 noexec，并保证替换是原子 rename。
+# 私有随机目录和安装锁同时避免下载文件冲突及并发停服/覆盖。
+umask 077
+exec 9>"$APP_DIR/.install.lock"
+flock -n 9 || { echo "另一个安装或升级正在运行"; exit 1; }
+STAGE_DIR=$(mktemp -d "$APP_DIR/.install-XXXXXX")
+INSTALL_PENDING=false
+SERVICE_STOPPED=false
+trap finish_install EXIT
+
 # 获取版本信息
 echo -e "${YELLOW}获取最新版本信息...${NC}"
 VERSION_INFO=$(curl -s "$VERSION_URL")
@@ -210,12 +312,16 @@ fi
 LATEST_VERSION=$(echo "$VERSION_INFO" | grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | cut -d'"' -f4)
 DOWNLOAD_URL=$(echo "$VERSION_INFO" | grep -o '"download_url"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | cut -d'"' -f4)
 CHECKSUM=$(echo "$VERSION_INFO" | grep -o '"checksum"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | cut -d'"' -f4)
+if ! [[ "$LATEST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || \
+    ! [[ "$CHECKSUM" =~ ^sha256:[a-fA-F0-9]{64}$ ]] || [[ "$DOWNLOAD_URL" != https://* ]]; then
+    echo "错误: 版本元数据缺少有效版本、HTTPS 下载地址或 SHA-256"
+    exit 1
+fi
 echo -e "${GREEN}最新版本: ${LATEST_VERSION}${NC}"
 
 # 下载程序：3 次重试 + 5 分钟超时（短暂网络抖动兜底）
 echo -e "${YELLOW}下载程序文件...${NC}"
-TMP_FILE="/tmp/ai_download"
-rm -f "$TMP_FILE"
+TMP_FILE="$STAGE_DIR/ai"
 
 DOWNLOAD_OK=false
 for attempt in 1 2 3; do
@@ -263,20 +369,44 @@ else
     echo -e "${YELLOW}警告: version.json 未提供 checksum，跳过完整性校验${NC}"
 fi
 
+# 在停服前验证架构、执行权限及实际版本，失败不会影响旧服务。
+chmod 700 "$TMP_FILE"
+if [ "$(panel_version "$TMP_FILE" || true)" != "$LATEST_VERSION" ]; then
+    echo "错误: 新程序不可执行或版本不匹配，旧服务未变更"
+    exit 1
+fi
+if [ "$RECOVER_LEGACY_SESSION" = true ]; then
+    if [ ! -f "$LEGACY_DB_FILE" ] || [ -e "$DB_FILE" ] || [ -L "$DB_FILE" ]; then
+        echo "错误: 恢复只适用于存在历史根目录库且目标库尚未建立的失败升级；旧服务未变更"
+        exit 1
+    fi
+    RECOVERY_CAPABILITY=$(timeout -k 1 5 "$TMP_FILE" --version --legacy-session-recovery-capability 2>/dev/null || true)
+    if [[ "$RECOVERY_CAPABILITY" != *" panel-legacy-session-recovery-v1" ]]; then
+        echo "错误: 发布包不支持安全会话密钥恢复，旧服务未变更"
+        exit 1
+    fi
+fi
+
 # 停止现有服务 + 按端口杀残留进程兜底（v1.4.08 经验：cmdline 不匹配会失败）
 CURRENT_PORT_DETECT=$(grep -oP 'Environment=PORT=\K[0-9]+' /etc/systemd/system/ai.service 2>/dev/null || echo "38899")
 SERVICE_WAS_ACTIVE=false
 if systemctl is-active --quiet "$SERVICE_NAME" 2>/dev/null; then
     SERVICE_WAS_ACTIVE=true
+fi
+# failed/auto-restart/activating 状态也必须停止，尤其是 281 密钥冲突后的重启循环。
+if systemctl cat "$SERVICE_NAME" >/dev/null 2>&1; then
     echo -e "${YELLOW}停止现有服务...${NC}"
     systemctl stop "$SERVICE_NAME"
+    SERVICE_STOPPED=true
 fi
 
 # 备份旧版本
 LAST_BACKUP=""
 if [ -f "$BINARY_PATH" ]; then
     echo -e "${YELLOW}备份旧版本...${NC}"
-    OLD_VERSION=$(timeout 5 "$BINARY_PATH" -version 2>/dev/null || echo "unknown")
+    OLD_VERSION=$(panel_version "$BINARY_PATH" || true)
+    OLD_VERSION=${OLD_VERSION:-unknown}
+    OLD_HASH=$(sha256sum "$BINARY_PATH" | awk '{print $1}')
     LAST_BACKUP="$BACKUP_DIR/ai_${OLD_VERSION}_$(date +%Y%m%d%H%M%S)"
     cp "$BINARY_PATH" "$LAST_BACKUP"
     # 清理旧备份，保留最近 5 个
@@ -306,9 +436,15 @@ fi
 # 先核验能力，旧二进制收到未知子命令可能直接启动服务，绝不能盲目调用。
 if [ -f "$LEGACY_DB_FILE" ] && [ ! -e "$DB_FILE" ]; then
     chmod 700 "$TMP_FILE"
-    MIGRATION_CAPABILITY=$("$TMP_FILE" --version --legacy-db-migration-capability 2>/dev/null || true)
-    if [[ "$MIGRATION_CAPABILITY" != *" panel-legacy-db-v1" ]] || ! "$TMP_FILE" migrate-legacy-db; then
+    MIGRATION_CAPABILITY=$(timeout -k 1 5 "$TMP_FILE" --version --legacy-db-migration-capability 2>/dev/null || true)
+    MIGRATION_ARGS=()
+    if [ "$RECOVER_LEGACY_SESSION" = true ]; then
+        MIGRATION_ARGS+=(--recover-session-key)
+    fi
+    if [[ "$MIGRATION_CAPABILITY" != *" panel-legacy-db-v1" ]] || \
+        ! AIP_APP_ROOT="$APP_DIR" AIP_DATA_DIR="$DATA_DIR" "$TMP_FILE" migrate-legacy-db "${MIGRATION_ARGS[@]}"; then
         echo -e "${RED}错误: 历史数据库迁移未完成，已停止升级并保留原程序和数据库${NC}"
+        echo "若为 281 失败后遗留的 session.key 冲突，可使用 bash install.sh --recover-legacy-session-key 进行带备份的受控恢复。"
         if [ "$SERVICE_WAS_ACTIVE" = true ]; then
             systemctl start "$SERVICE_NAME" || true
         fi
@@ -320,6 +456,7 @@ fi
 
 # 安装新版本
 echo -e "${YELLOW}安装新版本...${NC}"
+INSTALL_PENDING=true
 mv "$TMP_FILE" "$BINARY_PATH"
 chmod 755 "$BINARY_PATH"
 chown root:root "$BINARY_PATH"
@@ -390,36 +527,13 @@ fi
 
 # 启动服务
 echo -e "${YELLOW}启动服务...${NC}"
-systemctl enable "$SERVICE_NAME" >/dev/null 2>&1
-systemctl start "$SERVICE_NAME"
-
-# 等待服务启动 + 健康检查（端口监听 + service active 双条件）
-echo -e "${YELLOW}健康检查中（最多 30s）...${NC}"
-HEALTHY=false
-for i in $(seq 1 30); do
-    if systemctl is-active --quiet "$SERVICE_NAME" && \
-       (ss -tln 2>/dev/null | grep -q ":${CURRENT_PORT} " || \
-        netstat -tln 2>/dev/null | grep -q ":${CURRENT_PORT} "); then
-        HEALTHY=true
-        break
-    fi
-    sleep 1
-done
-
-# 升级失败时自动回滚到上一版备份
-if [ "$HEALTHY" != "true" ] && [ "$IS_UPGRADE" = true ] && [ -n "$LAST_BACKUP" ] && [ -f "$LAST_BACKUP" ]; then
-    echo -e "${RED}新版本启动失败，自动回滚到备份: $LAST_BACKUP${NC}"
-    systemctl stop "$SERVICE_NAME" 2>/dev/null || true
-    cp "$LAST_BACKUP" "$BINARY_PATH"
-    chmod 755 "$BINARY_PATH"
-    systemctl start "$SERVICE_NAME" || true
-    sleep 3
-    if systemctl is-active --quiet "$SERVICE_NAME"; then
-        echo -e "${GREEN}回滚成功，旧版本已恢复运行${NC}"
-        # 仍然继续后面的提示流程，但标记为回滚
-        ROLLBACK_DONE=true
-    fi
+echo -e "${YELLOW}检查服务、HTTP 健康状态及实际版本...${NC}"
+if ! systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || \
+    ! systemctl start "$SERVICE_NAME" || ! wait_panel_health "$LATEST_VERSION" "$ACTUAL_HASH"; then
+    exit 1  # EXIT 事务处理执行回滚，禁止进入成功提示或调用旧版入口命令。
 fi
+INSTALL_PENDING=false
+SERVICE_STOPPED=false
 
 # 首次安装：启动后清理 systemd 中的初始密码环境变量
 if [ "$IS_UPGRADE" = false ] && [ -n "$ADMIN_PASS" ]; then
@@ -474,7 +588,7 @@ fi
 
 # 检查服务状态
 if systemctl is-active --quiet "$SERVICE_NAME"; then
-    ACTIVE_ENTRANCE=$("$BINARY_PATH" entrance path 2>/dev/null || true)
+    ACTIVE_ENTRANCE=$(read_entrance)
     if [ -z "$ACTIVE_ENTRANCE" ] && [ "$IS_UPGRADE" = false ]; then
         ACTIVE_ENTRANCE="${SECURITY_ENTRANCE:-}"
     fi
