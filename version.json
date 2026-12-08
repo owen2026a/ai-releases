@@ -1,6 +1,6 @@
 {
-  "version": "1.4.284",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.284/ai",
-  "checksum": "sha256:c3ff062dfc8183ebcc9133201b91c20e78026781bad44ada5a1babe673c176ab",
-  "changelog": "修复升级状态误报：已有任务继续跟踪，重启后自动重连并核验目标版本再刷新，避免重复提交；明确显示失败原因与回滚结果，并修复回滚后重试误读旧任务记录。"
+  "version": "1.4.285",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.285/ai",
+  "checksum": "sha256:58f4900b4fd97d83a880cb5f2d2fe45816041f12f294a7fbb41c4ec26a77bfbb",
+  "changelog": "统一 Go 1.27.4 工具链与安全测试基线；打包自动执行回归并校验工具链、静态链接和校验和；优化可信代理、邮件与系统信息解析的临时分配。"
 }
