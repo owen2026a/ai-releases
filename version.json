@@ -1,6 +1,6 @@
 {
-  "version": "1.4.286",
-  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.286/ai",
-  "checksum": "sha256:348626380469a6d9db513cc340185cd8e3c4cab0342c55d6bbe764fea83fb930",
-  "changelog": "升级 Go 1.27.5 工具链与 go 1.27.0 基线，修复 2026-12 标准库及依赖安全漏洞；升级 gopsutil/v4、GORM v1.31、纯 Go SQLite、go-redis、otp、sessions 等核心依赖；OpenClaw 反代迁移至 ReverseProxy.Rewrite 并适配 Go 1.27 新特性。"
+  "version": "1.4.287",
+  "download_url": "https://github.com/owen2026a/ai-releases/releases/download/v1.4.287/ai",
+  "checksum": "sha256:63d955f7a6d3cc95f2584251e088ff7f2811065452ec25a5d463b1fdd050b8ba",
+  "changelog": "修复面板与系统日志重复轮转，隔离测试进程与配置，支持 IP 证书不停服续签。新增增量备份、分块续传和容量预测，完善迁移、服务自愈、数据库管理及 AI 代码工作台。系统调优与恢复接口需先预览再提交，详见发布说明。"
 }
